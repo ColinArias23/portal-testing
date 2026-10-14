@@ -2,22 +2,35 @@
 
 namespace App\Services\Dtr;
 
+use App\Enums\DtrScheduleStatus;
 use App\Exceptions\Dtr\DtrException;
-use App\Models\DtrAttendance;
-use App\Models\DtrEmployeeShift;
+use App\Models\DtrSchedule;
+use App\Models\DtrScheduleEntry;
 use App\Models\DtrShift;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class ShiftService
 {
     public function forEmployee(int $employeeId): ?DtrShift
     {
-        $assigned = DtrShift::query()
-            ->whereIn('id', DtrEmployeeShift::query()->where('employee_id', $employeeId)->select('shift_id'))
-            ->where('is_active', true)
+        return $this->forEmployeeOn($employeeId, CarbonImmutable::now((string) config('dtr.timezone'))->toDateString());
+    }
+
+    public function forEmployeeOn(int $employeeId, string $workDate): ?DtrShift
+    {
+        $entry = DtrScheduleEntry::query()
+            ->where('employee_id', $employeeId)
+            ->where('work_date', $workDate)
+            ->whereIn(
+                'schedule_id',
+                DtrSchedule::query()->where('status', DtrScheduleStatus::Approved->value)->select('id'),
+            )
+            ->with('shift')
+            ->orderByDesc('id')
             ->first();
 
-        return $assigned ?? $this->default();
+        return $entry?->shift ?? $this->default();
     }
 
     public function default(): ?DtrShift
@@ -39,12 +52,18 @@ class ShiftService
         ];
     }
 
-    public function create(array $data): DtrShift
+    public function create(array $data, ?int $createdBy = null, bool $isAdmin = true): DtrShift
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $createdBy, $isAdmin) {
             $this->lockDefaults();
 
-            $shift = DtrShift::create($this->attributes($data));
+            $attributes = $this->attributes($data) + ['created_by' => $createdBy];
+
+            if (! $isAdmin || $attributes['department_id'] !== null) {
+                $attributes['is_default'] = false;
+            }
+
+            $shift = DtrShift::create($attributes);
 
             if ($shift->is_default) {
                 $this->clearOtherDefaults($shift);
@@ -54,13 +73,36 @@ class ShiftService
         });
     }
 
-    public function update(DtrShift $shift, array $data): DtrShift
+    public function update(DtrShift $shift, array $data, bool $isAdmin = true): DtrShift
     {
-        return DB::transaction(function () use ($shift, $data) {
+        return DB::transaction(function () use ($shift, $data, $isAdmin) {
             $this->lockDefaults();
 
             $row = DtrShift::query()->whereKey($shift->getKey())->lockForUpdate()->firstOrFail();
-            $row->update($this->attributes($data));
+            $attributes = $this->attributes($data);
+
+            $attributes['department_id'] = $row->department_id;
+
+            if ($row->department_id !== null) {
+                $attributes['is_default'] = false;
+            }
+
+            if (! $isAdmin) {
+                $attributes['is_default'] = $row->is_default;
+
+                if ($row->is_default && ! $attributes['is_active']) {
+                    throw new DtrException('The default shift must stay active.', 422);
+                }
+
+                if ($this->definitionChanged($row, $attributes) && $this->isInUse($row)) {
+                    throw new DtrException(
+                        'This shift is already scheduled or used in attendance. Deactivate it and add a new shift instead.',
+                        409,
+                    );
+                }
+            }
+
+            $row->update($attributes);
 
             if ($row->is_default) {
                 $this->clearOtherDefaults($row);
@@ -75,49 +117,11 @@ class ShiftService
         DB::transaction(function () use ($shift) {
             $row = DtrShift::query()->whereKey($shift->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($row->employeeShifts()->exists() || $row->attendances()->exists()) {
+            if ($this->isInUse($row)) {
                 throw new DtrException('This shift is already in use. Deactivate it instead of deleting it.', 409);
             }
 
             $row->delete();
-        });
-    }
-
-    public function assign(array $employeeIds, ?int $shiftId): int
-    {
-        $ids = array_values(array_unique(array_map('intval', $employeeIds)));
-
-        return DB::transaction(function () use ($ids, $shiftId) {
-            if ($shiftId === null) {
-                return DtrEmployeeShift::query()->whereIn('employee_id', $ids)->delete();
-            }
-
-            $shift = DtrShift::query()->whereKey($shiftId)->where('is_active', true)->lockForUpdate()->first();
-
-            if (! $shift) {
-                throw new DtrException('The selected shift is not available.', 422);
-            }
-
-            $now = now();
-
-            DtrAttendance::query()
-                ->whereIn('employee_id', $ids)
-                ->whereNull('shift_id')
-                ->toBase()
-                ->update($this->snapshot($shift));
-
-            DtrEmployeeShift::upsert(
-                array_map(fn (int $id) => [
-                    'employee_id' => $id,
-                    'shift_id'    => $shift->id,
-                    'created_at'  => $now,
-                    'updated_at'  => $now,
-                ], $ids),
-                ['employee_id'],
-                ['shift_id', 'updated_at'],
-            );
-
-            return count($ids);
         });
     }
 
@@ -140,7 +144,22 @@ class ShiftService
             'grace_minutes' => (int) config('dtr.shift.default_grace_minutes'),
             'is_default'    => (bool) ($data['is_default'] ?? false),
             'is_active'     => (bool) ($data['is_active'] ?? true),
+            'department_id' => isset($data['department_id']) ? (int) $data['department_id'] : null,
         ];
+    }
+
+    private function isInUse(DtrShift $shift): bool
+    {
+        return $shift->scheduleEntries()->exists()
+            || $shift->employeeShifts()->exists()
+            || $shift->attendances()->exists();
+    }
+
+    private function definitionChanged(DtrShift $row, array $attributes): bool
+    {
+        return $row->name !== $attributes['name']
+            || substr($row->start_time, 0, 5) !== substr($attributes['start_time'], 0, 5)
+            || substr($row->end_time, 0, 5) !== substr($attributes['end_time'], 0, 5);
     }
 
     private function lockDefaults(): void

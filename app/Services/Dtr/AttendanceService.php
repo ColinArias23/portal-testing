@@ -77,7 +77,7 @@ class AttendanceService
                 $this->assertNoRecordOnDate((int) $data['employee_id'], $data['work_date']);
 
                 $attributes = $this->manualAttributes($data)
-                    + $this->shifts->snapshot($this->manualShift((int) $data['employee_id'], $data['shift_id'] ?? null));
+                    + $this->shifts->snapshot($this->manualShift((int) $data['employee_id'], $data['work_date'], $data['shift_id'] ?? null));
 
                 if (! empty($data['time_in_image'])) {
                     $attributes['time_in_image_path'] = $stored[] = $this->images->putUploadedFile($data['time_in_image'], 'attendance');
@@ -160,11 +160,11 @@ class AttendanceService
         return $record;
     }
 
-    private function manualShift(int $employeeId, mixed $shiftId): ?DtrShift
+    private function manualShift(int $employeeId, string $workDate, mixed $shiftId): ?DtrShift
     {
         return $shiftId
             ? DtrShift::query()->findOrFail((int) $shiftId)
-            : $this->shifts->forEmployee($employeeId);
+            : $this->shifts->forEmployeeOn($employeeId, $workDate);
     }
 
     private function manualAttributes(array $data): array
@@ -194,7 +194,7 @@ class AttendanceService
 
     private function clockIn(int $employeeId, CarbonImmutable $now, ?string $image, string $source): array
     {
-        $shift = $this->shifts->forEmployee($employeeId);
+        $shift = $this->shifts->forEmployeeOn($employeeId, $now->toDateString());
 
         $row = DtrAttendance::create([
             'employee_id'        => $employeeId,

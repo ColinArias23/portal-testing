@@ -130,6 +130,10 @@ class RbacSeeder extends Seeder
         'dtr.view',
         'dtr.manage',
         'dtr.audit.view',
+        'dtr.schedule.view',
+        'dtr.schedule.view.own',
+        'dtr.schedule.manage',
+        'dtr.schedule.approve',
 
         // Bug Reports
         'bug-reports.view',

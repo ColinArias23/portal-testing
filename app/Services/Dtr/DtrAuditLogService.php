@@ -10,6 +10,7 @@ class DtrAuditLogService
     public const SCOPES = [
         'attendance' => 'dtr.attendance.',
         'shift'      => 'dtr.shift.',
+        'schedule'   => 'dtr.schedule.',
         'face'       => 'dtr.face.',
     ];
 

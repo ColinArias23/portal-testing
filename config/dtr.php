@@ -24,6 +24,12 @@ return [
         'min_interval_seconds' => (int) env('DTR_MIN_PUNCH_INTERVAL', 60),
     ],
 
+    'schedule' => [
+        'weekly_limit_hours'      => (int) env('DTR_WEEKLY_LIMIT_HOURS', 40),
+        'lunch_minutes'           => (int) env('DTR_LUNCH_MINUTES', 60),
+        'lunch_threshold_minutes' => (int) env('DTR_LUNCH_THRESHOLD_MINUTES', 480),
+    ],
+
     'shift' => [
         'default_grace_minutes' => (int) env('DTR_SHIFT_GRACE_MINUTES', 15),
     ],
