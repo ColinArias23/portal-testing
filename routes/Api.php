@@ -268,6 +268,7 @@ Route::prefix('announcement-attachments')->middleware('throttle:announcements')-
         Route::get('/',                 [CosPositionController::class, 'index']);
         Route::post('/',                [CosPositionController::class, 'store']);
         Route::get('/{cosPosition}',    [CosPositionController::class, 'show']);
+        Route::get('/{cosPosition}/employees', [CosPositionController::class, 'employees']);
         Route::put('/{cosPosition}',    [CosPositionController::class, 'update']);
         Route::delete('/{cosPosition}', [CosPositionController::class, 'destroy']);
     });
@@ -276,6 +277,7 @@ Route::prefix('announcement-attachments')->middleware('throttle:announcements')-
         Route::get('/',                        [ConsultantPositionController::class, 'index']);
         Route::post('/',                       [ConsultantPositionController::class, 'store']);
         Route::get('/{consultantPosition}',    [ConsultantPositionController::class, 'show']);
+        Route::get('/{consultantPosition}/employees', [ConsultantPositionController::class, 'employees']);
         Route::put('/{consultantPosition}',    [ConsultantPositionController::class, 'update']);
         Route::delete('/{consultantPosition}', [ConsultantPositionController::class, 'destroy']);
     });

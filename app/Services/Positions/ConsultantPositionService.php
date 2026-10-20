@@ -11,6 +11,7 @@ class ConsultantPositionService
 {
     public function __construct(
         private readonly ConsultantPositionRepository $positions,
+        private readonly PositionHolderFormatter $holderFormatter,
     ) {
     }
 
@@ -20,6 +21,11 @@ class ConsultantPositionService
             $request->input('search'),
             (int) $request->input('per_page', 15)
         );
+    }
+
+    public function holders(ConsultantPosition $position): array
+    {
+        return $this->holderFormatter->format($this->positions->holders($position));
     }
 
     public function store(array $data): ConsultantPosition

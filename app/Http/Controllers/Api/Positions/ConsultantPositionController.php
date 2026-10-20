@@ -15,6 +15,7 @@ class ConsultantPositionController extends Controller
     ) {
         $this->middleware('auth:sanctum');
         $this->middleware('permission:positions.view')->only(['index', 'show']);
+        $this->middleware(['permission:positions.view', 'permission:employees.view'])->only(['employees']);
         $this->middleware('permission:employees.manage')->only(['store', 'update', 'destroy']);
     }
 
@@ -42,6 +43,12 @@ class ConsultantPositionController extends Controller
     public function show(ConsultantPosition $consultantPosition): JsonResponse
     {
         return response()->json(['data' => $consultantPosition]);
+    }
+
+    // ─── Employees ─────────────────────────────────────────────────
+    public function employees(ConsultantPosition $consultantPosition): JsonResponse
+    {
+        return response()->json(['data' => $this->positions->holders($consultantPosition)]);
     }
 
     // ─── Update ─────────────────────────────────────────────────────

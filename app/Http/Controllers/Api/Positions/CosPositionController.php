@@ -15,6 +15,7 @@ class CosPositionController extends Controller
     ) {
         $this->middleware('auth:sanctum');
         $this->middleware('permission:positions.view')->only(['index', 'show']);
+        $this->middleware(['permission:positions.view', 'permission:employees.view'])->only(['employees']);
         $this->middleware('permission:employees.manage')->only(['store', 'update', 'destroy']);
     }
 
@@ -42,6 +43,12 @@ class CosPositionController extends Controller
     public function show(CosPosition $cosPosition): JsonResponse
     {
         return response()->json(['data' => $cosPosition]);
+    }
+
+    // ─── Employees ─────────────────────────────────────────────────
+    public function employees(CosPosition $cosPosition): JsonResponse
+    {
+        return response()->json(['data' => $this->positions->holders($cosPosition)]);
     }
 
     // ─── Update ─────────────────────────────────────────────────────

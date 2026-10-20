@@ -11,6 +11,7 @@ class CosPositionService
 {
     public function __construct(
         private readonly CosPositionRepository $positions,
+        private readonly PositionHolderFormatter $holderFormatter,
     ) {
     }
 
@@ -20,6 +21,11 @@ class CosPositionService
             $request->input('search'),
             (int) $request->input('per_page', 15)
         );
+    }
+
+    public function holders(CosPosition $position): array
+    {
+        return $this->holderFormatter->format($this->positions->holders($position));
     }
 
     public function store(array $data): CosPosition

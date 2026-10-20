@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\Concerns\AutoUppercase;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ConsultantPosition extends Model
 {
@@ -22,6 +23,12 @@ class ConsultantPosition extends Model
         'title',
         'description',
     ];
+
+    public function activeEmployees(): HasMany
+    {
+        return $this->hasMany(Employee::class, 'consultant_position_id')
+            ->where('employment_status', 'ACTIVE');
+    }
 
     public function scopeSearch(Builder $query, string $term): Builder
     {
