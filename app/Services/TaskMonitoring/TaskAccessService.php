@@ -3,6 +3,7 @@
 namespace App\Services\TaskMonitoring;
 
 use App\Models\Department;
+use App\Models\Employee;
 use App\Models\EmployeeDepartmentAssignment;
 use App\Models\Task;
 use App\Models\TaskSprint;
@@ -71,11 +72,38 @@ class TaskAccessService
 
     public function isMember(int $employeeId, int $departmentId): bool
     {
-        return EmployeeDepartmentAssignment::query()
-            ->where('employee_id', $employeeId)
-            ->where('department_id', $departmentId)
+        return in_array($departmentId, $this->membership([$departmentId])[$employeeId] ?? [], true);
+    }
+
+    public function membership(array $departmentIds): array
+    {
+        if ($departmentIds === []) {
+            return [];
+        }
+
+        $wanted = array_flip(array_map('intval', $departmentIds));
+        $map    = [];
+
+        EmployeeDepartmentAssignment::query()
             ->whereNull('end_date')
-            ->exists();
+            ->whereIn('department_id', array_keys($wanted))
+            ->get(['employee_id', 'department_id'])
+            ->each(function ($row) use (&$map) {
+                $map[(int) $row->employee_id][(int) $row->department_id] = true;
+            });
+
+        Employee::query()
+            ->whereNotNull('department_ids')
+            ->get(['id', 'department_ids'])
+            ->each(function (Employee $employee) use (&$map, $wanted) {
+                foreach ((array) $employee->department_ids as $id) {
+                    if (isset($wanted[(int) $id])) {
+                        $map[$employee->id][(int) $id] = true;
+                    }
+                }
+            });
+
+        return array_map(fn (array $ids) => array_keys($ids), $map);
     }
 
     public function constrainTasks(Builder $query, User $user): Builder

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\TaskMonitoring;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Employee;
-use App\Models\EmployeeDepartmentAssignment;
 use App\Services\TaskMonitoring\TaskAccessService;
 use App\Support\TaskMonitoring\TaskPresenter;
 use Illuminate\Http\JsonResponse;
@@ -34,19 +33,12 @@ class TaskLookupController extends Controller
 
         $departmentIds = $departments->pluck('id')->all();
 
-        $membership = $departmentIds === []
-            ? collect()
-            : EmployeeDepartmentAssignment::query()
-                ->whereNull('end_date')
-                ->whereIn('department_id', $departmentIds)
-                ->get(['employee_id', 'department_id'])
-                ->groupBy('employee_id');
+        $membership = $this->access->membership($departmentIds);
 
-        $employees = $membership->isEmpty()
+        $employees = $membership === []
             ? collect()
             : Employee::query()
-                ->whereIn('id', $membership->keys())
-                ->whereHas('user', fn ($q) => $q->approved())
+                ->whereIn('id', array_keys($membership))
                 ->orderBy('last_name')
                 ->orderBy('first_name')
                 ->get(['id', 'prefix', 'first_name', 'middle_name', 'last_name', 'suffix']);
@@ -58,7 +50,7 @@ class TaskLookupController extends Controller
                 'department_ids' => array_map('intval', $departmentIds),
             ],
             'employees'   => $employees->map(fn (Employee $e) => $this->presenter->employee($e) + [
-                'department_ids' => $membership->get($e->id)->pluck('department_id')->map(fn ($id) => (int) $id)->all(),
+                'department_ids' => $membership[$e->id],
             ])->values()->all(),
             'departments' => $departments->map(fn (Department $d) => [
                 'id'   => $d->id,
