@@ -45,6 +45,11 @@ use App\Http\Controllers\Api\Reports\ReportController;
 use App\Http\Controllers\Api\Reports\ReleaseController;
 use App\Http\Controllers\Api\Recruitment\PlantillaPosting\DocumentCommentController;
 use App\Http\Controllers\Api\AiChat\AiChatController;
+use App\Http\Controllers\Api\TaskMonitoring\SprintController as TaskSprintController;
+use App\Http\Controllers\Api\TaskMonitoring\TaskCommentController;
+use App\Http\Controllers\Api\TaskMonitoring\TaskController;
+use App\Http\Controllers\Api\TaskMonitoring\TaskLookupController;
+use App\Http\Controllers\Api\TaskMonitoring\TaskSubtaskController;
 
 // ─── Leave Management ─────────────────────────────────────────────────────
 use App\Http\Controllers\Api\Leave\LeaveTypeController;
@@ -414,6 +419,27 @@ Route::prefix('announcement-attachments')->middleware('throttle:announcements')-
         Route::get('/health', [AiChatController::class, 'health']);
         Route::post('/send',  [AiChatController::class, 'send']);
     });
+// ─── Task Monitoring ─────────────────────────────────────────────────────
+    Route::prefix('task-monitoring')
+        ->middleware('permission:task_monitoring.view')
+        ->group(function () {
+            Route::get('/meta',                  TaskLookupController::class);
+            Route::get('/sprints',               [TaskSprintController::class, 'index']);
+            Route::get('/tasks',                 [TaskController::class, 'index']);
+            Route::get('/tasks/{task}',          [TaskController::class, 'show']);
+            Route::post('/tasks',                [TaskController::class, 'store'])->middleware('throttle:60,1');
+            Route::patch('/tasks/{task}',        [TaskController::class, 'update'])->middleware('throttle:120,1');
+            Route::post('/tasks/{task}/comments', [TaskCommentController::class, 'store'])->middleware('throttle:60,1');
+            Route::post('/tasks/{task}/subtasks', [TaskSubtaskController::class, 'store'])->middleware('throttle:60,1');
+            Route::patch('/subtasks/{subtask}',  [TaskSubtaskController::class, 'update'])->middleware('throttle:120,1');
+
+            Route::middleware('throttle:30,1')->group(function () {
+                Route::post('/sprints',                    [TaskSprintController::class, 'store']);
+                Route::put('/sprints/{sprint}',            [TaskSprintController::class, 'update']);
+                Route::post('/sprints/{sprint}/start',     [TaskSprintController::class, 'start']);
+                Route::post('/sprints/{sprint}/complete',  [TaskSprintController::class, 'complete']);
+            });
+        });
 // ─── Leave Management ─────────────────────────────────────────────────────
     Route::prefix('leave')->group(function () {
         Route::get('/types',                  [LeaveTypeController::class, 'index']);

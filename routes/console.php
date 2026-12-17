@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\CloseExpiredSprints;
 use App\Console\Commands\ProcessAutoRenewals;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -20,4 +21,11 @@ Schedule::command(ProcessAutoRenewals::class)
         Log::critical(
             'ProcessAutoRenewals scheduled job FAILED — check storage/logs/auto-renewal.log'
         );
+    });
+
+Schedule::command(CloseExpiredSprints::class)
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onFailure(function (): void {
+        Log::critical('CloseExpiredSprints scheduled job FAILED. Expired sprints were not returned to the backlog.');
     });
